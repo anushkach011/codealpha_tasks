@@ -1,0 +1,128 @@
+
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PixelVista | Advanced Image Gallery</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+    <header class="navbar">
+        <div class="logo">📸 Pixel<span>Vista</span></div>
+
+        <div class="nav-actions">
+            <button id="favoriteBtn">♡ Favorites</button>
+            <button id="themeBtn">☀️</button>
+        </div>
+    </header>
+
+    <section class="hero">
+        <span class="hero-badge">EXPLORE THE WORLD</span>
+
+        <h1>Discover Beauty<br>Through Every Lens.</h1>
+
+        <p>Explore a stunning collection of images from around the world.</p>
+
+        <div class="search-box">
+            <span>🔍</span>
+            <input type="text" id="searchInput"
+                   placeholder="Search beautiful images...">
+        </div>
+    </section>
+
+    <main class="container">
+        <div class="gallery-stats">
+    <div class="stat-card">
+        <span>📷</span>
+        <h2 id="totalImages">18</h2>
+        <p>Total Images</p>
+    </div>
+
+    <div class="stat-card">
+        <span>📂</span>
+        <h2 id="totalCategories">5</h2>
+        <p>Categories</p>
+    </div>
+
+    <div class="stat-card">
+        <span>❤️</span>
+        <h2 id="totalFavorites">0</h2>
+        <p>Favorites</p>
+    </div>
+</div>
+
+        <div class="filters">
+            <button class="filter-btn active" data-category="all">All</button>
+            <button class="filter-btn" data-category="nature">Nature</button>
+            <button class="filter-btn" data-category="travel">Travel</button>
+            <button class="filter-btn" data-category="animals">Animals</button>
+            <button class="filter-btn" data-category="architecture">Architecture</button>
+            <button class="filter-btn" data-category="flowers">Flowers</button>
+        </div>
+
+        <div class="gallery-header">
+            <div>
+                <h2>Explore Collection</h2>
+                <p id="imageCount">0 images</p>
+            </div>
+
+            <div class="gallery-actions">
+    <button id="randomBtn">🔀 Random Image</button>
+    <button id="slideshowBtn">▶ Slideshow</button>
+</div>
+        </div>
+
+        <div class="gallery" id="gallery"></div>
+
+        <div id="emptyState" class="empty-state" hidden>
+            <h2>No images found</h2>
+            <p>Try searching for something else.</p>
+        </div>
+
+    </main>
+
+    <div class="lightbox" id="lightbox" hidden>
+
+        <button class="close-btn" id="closeBtn"
+                aria-label="Close">✕</button>
+
+        <button class="prev-btn" id="prevBtn"
+                aria-label="Previous image">❮</button>
+
+        <div class="lightbox-content">
+            <img id="lightboxImage" alt="Image preview">
+
+            <div class="image-info">
+                <h2 id="imageTitle"></h2>
+                <p id="imageCategory"></p>
+                <span id="imagePosition"></span>
+                <div class="lightbox-actions">
+    <button id="zoomInBtn">🔍 Zoom +</button>
+    <button id="zoomOutBtn">Zoom −</button>
+    <button id="downloadBtn">⬇ Download</button>
+    <button id="pauseBtn">▶ Play</button>
+</div>
+            </div>
+        </div>
+
+        <button class="next-btn" id="nextBtn"
+                aria-label="Next image">❯</button>
+
+    </div>
+
+    <footer>
+        <h3>📸 PixelVista</h3>
+        <p>Capture moments. Explore beauty. Stay inspired.</p>
+        <p>Designed & Developed by Anushka Chauhan</p>
+        <p>CodeAlpha Frontend Development Internship</p>
+    </footer>
+<button id="backToTop" title="Back to Top" hidden>
+    ↑
+</button>
+    <script src="script.js"></script>
+
+</body>
+</html>
