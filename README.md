@@ -1,8 +1,7 @@
 # CodeAlpha Frontend Development Internship
 
 This repository contains projects developed during my Frontend Development Internship at CodeAlpha using HTML, CSS, and JavaScript.
-
-## Task 2 - Smart Scientific Calculator
+## Task 1 - Smart Scientific Calculator
 
 A modern calculator with basic and scientific calculation modes, designed with a user-friendly interface.
 
