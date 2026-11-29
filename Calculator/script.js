@@ -1,183 +1,409 @@
 
+const display = document.getElementById("display");
+const expression = document.getElementById("expression");
+const historyList = document.getElementById("historyList");
 
-const result = document.getElementById("result");
-const history = document.getElementById("history");
-
-let expression = "";
+let current = "";
+let memory = 0;
+let angle = "DEG";
 let finished = false;
+let history = JSON.parse(localStorage.getItem("calcHistory") || "[]");
 
 function updateDisplay() {
-    result.value = expression
-        .replace(/\*/g, "×")
-        .replace(/\//g, "÷") || "0";
+    display.value = current || "0";
 }
 
-function appendValue(value) {
-    const isOperator = "+-*/".includes(value);
+function append(value) {
+    if (current === "Error") current = "";
 
-    if (finished) {
-        if (!isOperator) {
-            expression = "";
-            history.textContent = "";
-        }
-        finished = false;
+    if (finished && /^[0-9.]/.test(value)) {
+        current = "";
+        expression.textContent = "";
     }
 
-    if (isOperator) {
-        if (!expression) {
-            if (value === "-") expression = "-";
-            updateDisplay();
-            return;
-        }
-
-        if (/[+\-*/]$/.test(expression)) {
-            if (expression === "-") return;
-            expression = expression.slice(0, -1);
-        }
-    }
-
-    if (value === ".") {
-        const lastNumber = expression.split(/[+\-*/]/).pop();
-
-        if (lastNumber.includes(".")) return;
-
-        if (!lastNumber) expression += "0";
-    }
-
-    expression += value;
+    finished = false;
+    current += value;
     updateDisplay();
 }
 
+function factorial(n) {
+    if (!Number.isInteger(n) || n < 0 || n > 170) {
+        throw new Error("Invalid factorial");
+    }
+
+    let result = 1;
+
+    for (let i = 2; i <= n; i++) {
+        result *= i;
+    }
+
+    return result;
+}
+
+function evaluate(input) {
+    const source = input.replace(/×/g, "*").replace(/÷/g, "/");
+    const pattern = /\d*\.?\d+(?:[eE][+-]?\d+)?|sin|cos|tan|sqrt|log|ln|π|e|[+\-*/^()%!]/g;
+    const tokens = source.match(pattern) || [];
+
+    if (tokens.join("") !== source.replace(/\s/g, "")) {
+        throw new Error("Invalid expression");
+    }
+
+    let pos = 0;
+
+    function take(token) {
+        if (tokens[pos] === token) {
+            pos++;
+            return true;
+        }
+        return false;
+    }
+
+    function expect(token) {
+        if (!take(token)) throw new Error("Invalid expression");
+    }
+
+    function sum() {
+        let n = product();
+
+        while (true) {
+            if (take("+")) n += product();
+            else if (take("-")) n -= product();
+            else return n;
+        }
+    }
+
+    function product() {
+        let n = unary();
+
+        while (true) {
+            if (take("*")) n *= unary();
+            else if (take("/")) n /= unary();
+            else return n;
+        }
+    }
+
+    function unary() {
+        if (take("-")) return -unary();
+        if (take("+")) return unary();
+        return power();
+    }
+
+    function power() {
+        let n = postfix();
+        if (take("^")) n = Math.pow(n, unary());
+        return n;
+    }
+
+    function postfix() {
+        let n = primary();
+
+        while (true) {
+            if (take("!")) n = factorial(n);
+            else if (take("%")) n /= 100;
+            else return n;
+        }
+    }
+
+    function primary() {
+        if (take("(")) {
+            const n = sum();
+            expect(")");
+            return n;
+        }
+
+        const token = tokens[pos++];
+
+        if (token === "π") return Math.PI;
+        if (token === "e") return Math.E;
+
+        if (["sin", "cos", "tan", "sqrt", "log", "ln"].includes(token)) {
+            expect("(");
+            const n = sum();
+            expect(")");
+
+            const radians = angle === "DEG"
+                ? n * Math.PI / 180
+                : n;
+
+            switch (token) {
+                case "sin": return Math.sin(radians);
+                case "cos": return Math.cos(radians);
+                case "tan":
+                    if (Math.abs(Math.cos(radians)) < 1e-12) {
+                        throw new Error("Undefined");
+                    }
+                    return Math.tan(radians);
+                case "sqrt": return Math.sqrt(n);
+                case "log": return Math.log10(n);
+                case "ln": return Math.log(n);
+            }
+        }
+
+        if (token !== undefined && Number.isFinite(Number(token))) {
+            return Number(token);
+        }
+
+        throw new Error("Invalid input");
+    }
+
+    const result = sum();
+
+    if (pos !== tokens.length || !Number.isFinite(result)) {
+        throw new Error("Invalid calculation");
+    }
+
+    return result;
+}
+
+function calculate() {
+    if (!current || current === "Error") return;
+
+    try {
+        const original = current;
+        let result = evaluate(current);
+
+        result = Number(result.toPrecision(12));
+
+        expression.textContent = original + " =";
+        current = String(result);
+
+        history.unshift({
+            question: original,
+            answer: current
+        });
+
+        history = history.slice(0, 50);
+
+        saveHistory();
+        renderHistory();
+
+        finished = true;
+        updateDisplay();
+
+    } catch {
+        current = "Error";
+        finished = true;
+        updateDisplay();
+    }
+}
+
 function clearDisplay() {
-    expression = "";
-    history.textContent = "";
+    current = "";
+    expression.textContent = "";
     finished = false;
     updateDisplay();
 }
 
 function deleteLast() {
-    expression = expression.slice(0, -1);
+    current = current === "Error"
+        ? ""
+        : current.slice(0, -1);
+
     finished = false;
     updateDisplay();
 }
 
-function percentage() {
+function handleAction(action) {
     try {
-        const answer = evaluateExpression(expression) / 100;
+        switch (action) {
+            case "clear":
+                clearDisplay();
+                break;
 
-        if (!Number.isFinite(answer)) throw new Error();
+            case "delete":
+                deleteLast();
+                break;
 
-        history.textContent = result.value + " %";
-        expression = String(Number(answer.toPrecision(12)));
-        finished = true;
+            case "calculate":
+                calculate();
+                break;
+
+            case "sign":
+                current = String(-evaluate(current || "0"));
+                finished = true;
+                break;
+
+            case "reciprocal":
+                const value = 1 / evaluate(current || "0");
+
+                if (!Number.isFinite(value)) {
+                    throw new Error("Invalid");
+                }
+
+                current = String(Number(value.toPrecision(12)));
+                finished = true;
+                break;
+
+            case "MC":
+                memory = 0;
+                expression.textContent = "Memory cleared";
+                break;
+
+            case "MR":
+                current = String(memory);
+                finished = true;
+                break;
+
+            case "M+":
+                memory += evaluate(current || "0");
+                expression.textContent = "Memory: " + memory;
+                break;
+
+            case "M-":
+                memory -= evaluate(current || "0");
+                expression.textContent = "Memory: " + memory;
+                break;
+        }
+
         updateDisplay();
+
     } catch {
-        showError();
+        current = "Error";
+        updateDisplay();
     }
 }
 
-function evaluateExpression(text) {
-    if (!text || !/^[0-9eE+\-*/.]+$/.test(text)) {
-        throw new Error();
-    }
+document.querySelectorAll("[data-value]").forEach(button => {
+    button.addEventListener("click", () => {
+        append(button.dataset.value);
+    });
+});
 
-    const tokens = text.match(
-        /(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?|[+\-*/]/gi
-    );
+document.querySelectorAll("[data-action]").forEach(button => {
+    button.addEventListener("click", () => {
+        handleAction(button.dataset.action);
+    });
+});
 
-    if (!tokens || tokens.join("") !== text) {
-        throw new Error();
-    }
+const basicMode = document.getElementById("basicMode");
+const scientificMode = document.getElementById("scientificMode");
+const scientificPanel = document.getElementById("scientificPanel");
 
-    let i = 0;
+basicMode.classList.add("active");
 
-    function number() {
-        let sign = 1;
+basicMode.addEventListener("click", () => {
+    scientificPanel.hidden = true;
+    basicMode.classList.add("active");
+    scientificMode.classList.remove("active");
+});
 
-        if (tokens[i] === "-") {
-            sign = -1;
-            i++;
-        }
+scientificMode.addEventListener("click", () => {
+    scientificPanel.hidden = false;
+    scientificMode.classList.add("active");
+    basicMode.classList.remove("active");
+});
 
-        const token = tokens[i++];
+document.getElementById("angleMode").addEventListener("click", function () {
+    angle = angle === "DEG" ? "RAD" : "DEG";
+    this.textContent = angle;
+});
 
-        if (!token || !/^[\d.]/.test(token)) {
-            throw new Error();
-        }
+const themeToggle = document.getElementById("themeToggle");
 
-        return sign * Number(token);
-    }
+function applyTheme() {
+    const light = localStorage.getItem("calcTheme") === "light";
 
-    function term() {
-        let value = number();
-
-        while (tokens[i] === "*" || tokens[i] === "/") {
-            const operator = tokens[i++];
-            const next = number();
-
-            value = operator === "*"
-                ? value * next
-                : value / next;
-        }
-
-        return value;
-    }
-
-    let value = term();
-
-    while (tokens[i] === "+" || tokens[i] === "-") {
-        const operator = tokens[i++];
-        const next = term();
-
-        value = operator === "+"
-            ? value + next
-            : value - next;
-    }
-
-    if (i !== tokens.length || !Number.isFinite(value)) {
-        throw new Error();
-    }
-
-    return value;
+    document.body.classList.toggle("light", light);
+    themeToggle.textContent = light ? "☾ Dark" : "☀ Light";
 }
 
-function calculate() {
-    if (!expression) return;
+themeToggle.addEventListener("click", () => {
+    const light = document.body.classList.contains("light");
 
+    localStorage.setItem("calcTheme", light ? "dark" : "light");
+    applyTheme();
+});
+
+document.getElementById("copyResult").addEventListener("click", async function () {
     try {
-        const answer = evaluateExpression(expression);
+        await navigator.clipboard.writeText(display.value);
+        this.textContent = "Copied!";
 
-        history.textContent = result.value + " =";
-        expression = String(Number(answer.toPrecision(12)));
-        finished = true;
-        updateDisplay();
+        setTimeout(() => {
+            this.textContent = "Copy Result";
+        }, 1200);
+
     } catch {
-        showError();
+        this.textContent = "Copy failed";
+
+        setTimeout(() => {
+            this.textContent = "Copy Result";
+        }, 1200);
     }
+});
+
+function saveHistory() {
+    localStorage.setItem("calcHistory", JSON.stringify(history));
 }
 
-function showError() {
-    result.value = "Error";
-    expression = "";
-    finished = true;
-}
+function renderHistory() {
+    historyList.innerHTML = "";
 
-document.addEventListener("keydown", function(event) {
-    const key = event.key;
-
-    if (/^[0-9.+\-*/]$/.test(key)) {
-        appendValue(key);
-    } else if (key === "Enter" || key === "=") {
-        calculate();
-    } else if (key === "Backspace") {
-        deleteLast();
-    } else if (key === "Escape") {
-        clearDisplay();
-    } else if (key === "%") {
-        percentage();
-    } else {
+    if (history.length === 0) {
+        const message = document.createElement("p");
+        message.textContent = "No calculations yet";
+        historyList.appendChild(message);
         return;
     }
 
-    event.preventDefault();
+    history.forEach(item => {
+        const div = document.createElement("div");
+        div.className = "history-item";
+
+        const question = document.createElement("div");
+        question.className = "history-expression";
+        question.textContent = item.question + " =";
+
+        const answer = document.createElement("div");
+        answer.className = "history-result";
+        answer.textContent = item.answer;
+
+        div.append(question, answer);
+
+        div.addEventListener("click", () => {
+            current = item.answer;
+            expression.textContent = item.question + " =";
+            finished = true;
+            updateDisplay();
+        });
+
+        historyList.appendChild(div);
+    });
+}
+
+document.getElementById("clearHistory").addEventListener("click", () => {
+    history = [];
+    saveHistory();
+    renderHistory();
 });
+
+document.addEventListener("keydown", event => {
+    if (event.ctrlKey || event.altKey || event.metaKey) return;
+
+    const key = event.key;
+
+    if (/^[0-9.+\-*/^()%!]$/.test(key)) {
+        event.preventDefault();
+
+        append(
+            key === "*" ? "×" :
+            key === "/" ? "÷" : key
+        );
+
+    } else if (key === "Enter" || key === "=") {
+        event.preventDefault();
+        calculate();
+
+    } else if (key === "Backspace") {
+        event.preventDefault();
+        deleteLast();
+
+    } else if (key === "Escape") {
+        clearDisplay();
+    }
+});
+
+applyTheme();
+renderHistory();
+updateDisplay();
